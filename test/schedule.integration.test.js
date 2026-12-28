@@ -74,7 +74,9 @@ test("weekday schedules and timed deadlines", { skip: !process.env.TEST_DATABASE
   assert.equal((await assign({ ...plan, startsOn: day(1), mode: "cooperative", memberIds: ["2","3"] })).status,302);
   const coop = (await db.query("SELECT id FROM chore_series WHERE cooperative")).rows[0].id;
   const futureHtml = await (await fetch(base + "/dashboard", { headers: { Cookie: member.cookie } })).text();
-  assert.ok(futureHtml.includes("Next occurrence " + formatDate(day(2))));
+  const preview = futureHtml.match(new RegExp(`id="upcoming-series-${coop}-${day(2)}"[\\s\\S]*?<\\/summary>`))?.[0];
+  assert.ok(preview?.includes(`<time datetime="${day(2)}">${formatDate(day(2))}</time>`));
+  assert.ok(preview?.includes('<time datetime="14:00">14:00</time>'));
   await db.query("SELECT generate_chore_occurrences($1)", [day(4)]);
   assert.equal((await db.query("SELECT count(*)::int AS n FROM chore_members m JOIN chores c ON c.id=m.chore_id WHERE c.series_id=$1", [coop])).rows[0].n,4);
   assert.equal((await assign({ schedule: "once", memberIds: "2", dueTime: "14:00" })).status,400);

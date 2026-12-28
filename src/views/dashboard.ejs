@@ -186,6 +186,18 @@
 <h3 class="agenda-label"><%= t("This month’s agenda") %></h3>
 <% if(chores.some(c=>!c.calendar_date)) { %><p class="padded muted"><%= t("Chores without a deadline are also shown below.") %></p><% } %>
 <% } %>
+<% const bulkAvailable = isAdmin && chores.some(c => !c.removed_at && c.member_ids.length); %>
+<% if (planFeedback) { %>
+<div id="plan-feedback" class="alert plan-feedback <%= planFeedback.error ? 'error' : 'success' %>" role="<%= planFeedback.error ? 'alert' : 'status' %>" tabindex="-1">
+<%= t(planFeedback.message, {count:planFeedback.count}) %>
+</div>
+<% } %>
+<% if (bulkAvailable || overdueReview) { %>
+<div class="plan-actions">
+  <% if (overdueReview) { %><a class="button subtle" href="<%= overdueReview %>"><%= t('Review overdue') %></a><% } %>
+  <% if (bulkAvailable) { %><button type="button" class="button subtle" aria-controls="chore-list" data-bulk-enter hidden><%= t('Select chores') %></button><% } %>
+</div>
+<% } %>
 <% if(!chores.length && !upcomingSchedules.length) { %>
 <div class="empty">
 <span class="empty-icon">
@@ -203,9 +215,16 @@
 <% } %>
 </div>
 <% } %>
-<div class="chore-list">
-<% chores.forEach(c=>{ const late=!c.completed && c.overdue; const completionClosed=!c.completed && c.due_date && c.due_date<today; %>
+<div class="bulk-region" <% if (bulkAvailable) { %>data-bulk-region="<%= bulkChoreLimit %>"<% } %>>
+<% if (bulkAvailable) { %><%- include('partials/bulk-chore-status') %><% } %>
+<div class="chore-list" id="chore-list">
+<% chores.forEach(c=>{ const late=!c.completed && c.overdue; const completionClosed=!c.completed && c.due_date && c.due_date<today; const canEdit=isAdmin && !c.removed_at && c.member_ids.length; %>
 <article class="chore-row" tabindex="-1" id="chore-<%= c.id %>">
+<% if (canEdit) { %>
+<label class="bulk-choice" data-bulk-choice hidden>
+<input type="checkbox" form="bulk-chore-status" name="choreIds" value="<%= c.id %>" data-completed="<%= c.completed %>" aria-label="<%= t('Select {chore}', {chore:c.title}) %>" aria-describedby="plan-row-context-<%= c.id %>" disabled>
+</label>
+<% } %>
 <% if(!c.removed_at && c.member_ids.includes(user.id)) { %>
 <form method="post" action="/chores/<%= c.id %>/toggle">
 <input type="hidden" name="returnTo" value="<%= languageReturnTo %>">
@@ -232,6 +251,10 @@
 <span class="badge <%= c.removed_at?'removed':c.completed?'completed':late?'overdue':'pending' %>">
 <%= t(c.removed_at?'Removed':c.completed?(c.completed_late?'Done late':'Done'):late?'Overdue':c.due_date===today?'Due today':'To do') %>
 </span>
+<span class="chore-context" id="plan-row-context-<%= c.id %>">
+<%- include('partials/chore-date',{item:c}) %>
+<% if (isAdmin || c.cooperative) { %><span class="chore-assignees"><%- include('partials/icon',{name:'people'}) %><span><%= c.display_name %></span></span><% } %>
+</span>
 </summary>
 <div class="chore-copy">
 <% if(c.is_quick) { %><span class="badge pending"><%= t("Quick Chore") %></span><% } %><% if(isAdmin && c.custom_points) { %><%- include('partials/member-rewards',{item:c}) %><% } else { %><span class="badge pending"><%= c.points %> <%= t("points") %></span><% } %>
@@ -241,24 +264,11 @@
 </p>
 <% } %>
 <% if(c.cooperative) { %><p class="coop-label"><%= t("Co-op chore · Shared completion") %></p><% } %>
-<div class="chore-meta">
-<span>
-<%- include('partials/icon',{name:'calendar'}) %>
-<%= c.window_start ? formatDate(c.window_start) + ' – ' : '' %><%= c.due_date ? formatDate(c.due_date) : t('No deadline') %><%= c.due_time ? ' · ' + c.due_time.slice(0,5) : '' %><%= t(c.series_id ? ' · Once per period' : '') %>
-</span>
-<% if(isAdmin || c.cooperative) { %>
-<span class="person-chip">
-<span class="tiny-avatar">
-<%= c.display_name.slice(0,1) %>
-</span>
-<%= c.display_name %>
-</span>
-<% } %>
-</div>
+<% if(c.series_id) { %><p><%= t('Once per period') %></p><% } %>
 <% if(!c.removed_at && c.member_ids.includes(user.id) && (completionClosed || (late && c.due_date===today))) { %>
 <p class="form-hint" id="completion-day-<%= c.id %>"><%= t(completionClosed ? 'The completion day has ended. An administrator can update this chore.' : 'You can complete this chore today for full points.') %></p>
 <% } %>
-<% if(isAdmin && !c.removed_at && c.member_ids.length) { %>
+<% if(canEdit) { %>
 <details class="decision"><summary><%= t("Change chore status") %></summary>
 <form method="post" action="/admin/chores/<%= c.id %>/status" class="stack">
 <input type="hidden" name="returnTo" value="<%= languageReturnTo %>">
@@ -275,6 +285,7 @@
 </details>
 </article>
 <% }) %>
+</div>
 </div>
 <%- include('partials/upcoming-chores') %>
 </section>

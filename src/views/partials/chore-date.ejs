@@ -1,0 +1,15 @@
+<% const start = item.window_start && item.window_start !== item.due_date ? item.window_start : null; %>
+<span class="chore-date">
+<%- include('icon',{name:'calendar'}) %>
+<span class="chore-date-values">
+<% if (item.due_date) { %>
+  <% if (start) { %><span class="chore-date-part"><time datetime="<%= start %>"><%= formatDate(start) %></time> –</span><% } %>
+  <span class="chore-date-part"><time datetime="<%= item.due_date %>"><%= formatDate(item.due_date) %></time><% if (item.due_time) { %> · <time datetime="<%= item.due_time.slice(0,5) %>"><%= item.due_time.slice(0,5) %></time><% } %></span>
+<% } else if (item.completed && item.completed_at) { %>
+  <span><%= t('Completed') %> <time datetime="<%= item.calendar_date %>"><%= formatDate(item.calendar_date) %></time></span>
+<% } else { %>
+  <% if (start) { %><span class="chore-date-part"><%= t('Starts') %> <time datetime="<%= start %>"><%= formatDate(start) %></time> ·</span><% } %>
+  <span><%= t('No deadline') %></span>
+<% } %>
+</span>
+</span>

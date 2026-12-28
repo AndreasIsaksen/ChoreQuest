@@ -27,6 +27,82 @@ for (const form of document.querySelectorAll("[data-filter-month]")) {
   });
 }
 
+for (const region of document.querySelectorAll("[data-bulk-region]")) {
+  const enter = region.closest(".chore-panel").querySelector("[data-bulk-enter]");
+  const toolbar = region.querySelector("[data-bulk-toolbar]");
+  const exit = toolbar.querySelector("[data-bulk-exit]");
+  const selectAll = toolbar.querySelector("[data-bulk-select-all]");
+  const limitHint = toolbar.querySelector("[data-bulk-limit-hint]");
+  const counter = toolbar.querySelector("[data-bulk-count]");
+  const review = toolbar.querySelector("[data-bulk-review]");
+  const dialog = region.querySelector("[data-bulk-dialog]");
+  const form = dialog.querySelector("form");
+  const status = form.elements.completed;
+  const effect = form.querySelector("[data-bulk-effect]");
+  const save = form.querySelector("[data-bulk-save]");
+  const choices = [...region.querySelectorAll("[data-bulk-choice]")];
+  const checkboxes = choices.map(choice => choice.querySelector("input"));
+  const limit = Number(region.dataset.bulkRegion);
+  const canSelectAll = checkboxes.length <= limit;
+  if (typeof dialog.showModal !== "function") continue;
+
+  function selected() {
+    return checkboxes.filter(checkbox => checkbox.checked);
+  }
+  function syncSelection() {
+    const count = selected().length;
+    counter.textContent = counter.dataset.bulkCount.replace("{count}", count);
+    review.disabled = count === 0;
+    selectAll.checked = count === checkboxes.length;
+    selectAll.indeterminate = count > 0 && !selectAll.checked;
+    for (const checkbox of checkboxes)
+      checkbox.disabled = !region.hasAttribute("data-selecting") || (count >= limit && !checkbox.checked);
+  }
+  function setSelectionMode(active) {
+    region.toggleAttribute("data-selecting", active);
+    enter.hidden = active;
+    toolbar.hidden = !active;
+    for (const choice of choices) choice.hidden = !active;
+    for (const checkbox of checkboxes) checkbox.checked = false;
+    syncSelection();
+    (active ? (canSelectAll ? selectAll : checkboxes[0]) : enter).focus();
+  }
+  function syncAction() {
+    const count = selected().filter(checkbox => checkbox.dataset.completed !== status.value).length;
+    effect.textContent = effect.dataset.bulkEffect.replace("{count}", count);
+    save.disabled = count === 0;
+  }
+
+  selectAll.closest("label").hidden = !canSelectAll;
+  limitHint.hidden = canSelectAll;
+  enter.hidden = false;
+  enter.addEventListener("click", () => setSelectionMode(true));
+  exit.addEventListener("click", () => setSelectionMode(false));
+  selectAll.addEventListener("change", () => {
+    for (const checkbox of checkboxes) checkbox.checked = selectAll.checked;
+    syncSelection();
+  });
+  for (const checkbox of checkboxes) checkbox.addEventListener("change", syncSelection);
+  review.addEventListener("click", () => {
+    status.value = selected().every(checkbox => checkbox.dataset.completed === "true") ? "false" : "true";
+    syncAction();
+    dialog.showModal();
+  });
+  status.addEventListener("change", syncAction);
+  form.querySelector("[data-bulk-back]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => review.focus());
+  form.addEventListener("submit", (event) => {
+    if (save.disabled) event.preventDefault();
+    save.disabled = true;
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && dialog.open) {
+      dialog.close();
+      setSelectionMode(false);
+    }
+  });
+}
+
 for (const toggle of document.querySelectorAll("[data-individual-points]")) {
   const form = toggle.closest("form");
   function syncPoints() {

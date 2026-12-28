@@ -7,7 +7,7 @@ const rateLimit = require("express-rate-limit");
 const bcrypt = require("bcrypt");
 const pool = require("./db");
 const { migrate } = require("./migrate");
-const { installAdmin, date, transaction, problem } = require("./admin");
+const { installAdmin, date, transaction, problem, BULK_CHORE_LIMIT } = require("./admin");
 const { dateKey, formatDate, calendarDays, todayKey, groupSchedulesByTitle, choreReturnTo, choreHistoryStart } = require("./helpers");
 const { upcomingOccurrences } = require("./upcoming");
 
@@ -335,6 +335,7 @@ function createApp({ db = pool, env = process.env } = {}) {
     );
     const today = todayKey();
     const historyStart = choreHistoryStart(time, today);
+    const matchesType = (c) => choreType === "all" || (choreType === "quick" ? c.is_quick : !c.is_quick);
     const stats = {
       total: scoped.filter((c) => !c.removed_at).length,
       completed: scoped.filter((c) => !c.removed_at && c.completed).length,
@@ -347,7 +348,7 @@ function createApp({ db = pool, env = process.env } = {}) {
     const chores = scoped.filter(
       (c) =>
         (!historyStart || !c.calendar_date || c.calendar_date >= historyStart) &&
-        (choreType === "all" || (choreType === "quick" ? c.is_quick : !c.is_quick)) &&
+        matchesType(c) &&
         (view !== "calendar" ||
           !c.calendar_date ||
           c.calendar_date.startsWith(selectedMonth)) &&
@@ -363,6 +364,14 @@ function createApp({ db = pool, env = process.env } = {}) {
     );
     const flash = req.session.flash;
     delete req.session.flash;
+    const planFeedback = req.session.planFeedback;
+    delete req.session.planFeedback;
+    const overdueReview = isAdmin && !(view === "list" && status === "overdue" && time === "forever") &&
+      scoped.some((c) => !c.removed_at && !c.completed && c.overdue && c.member_ids.length && matchesType(c))
+      ? `/dashboard?${new URLSearchParams({
+          section: "chores", view: "list", month: selectedMonth, member, status: "overdue", choreType, time: "forever",
+        })}#household-plan`
+      : null;
     res.render("dashboard", {
       user,
       pointBalance,
@@ -400,6 +409,9 @@ function createApp({ db = pool, env = process.env } = {}) {
       stats,
       today,
       flash,
+      planFeedback,
+      overdueReview,
+      bulkChoreLimit: BULK_CHORE_LIMIT,
       days: calendarDays(selectedMonth),
       requestLabels: {
         different_chore: "Change a chore",

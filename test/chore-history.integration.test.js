@@ -63,6 +63,10 @@ test('time filters hide older history, retain future/undated chores and preserve
       assert.equal((html.match(/<details class="chore-disclosure">/g) || []).length, expected.length);
       assert.doesNotMatch(html, /<details class="chore-disclosure"[^>]*\bopen\b/);
       assert.match(html, /Full chore details/);
+      const summary = id => html.match(new RegExp(`id="chore-${id}"[\\s\\S]*?<summary class="chore-summary">([\\s\\S]*?)<\\/summary>`))?.[1];
+      assert.ok(summary(tasks[0]).includes(`<time datetime="${today}">`));
+      assert.match(summary(undated), /No deadline/);
+      if (expected.includes(done)) assert.match(summary(done), /Completed <time datetime=/);
       if (cookie === member) assert.match(html, new RegExp('action="/chores/' + tasks[0] + '/toggle"'));
       else assert.match(html, new RegExp('action="/admin/chores/' + tasks[0] + '/status"'));
     }
@@ -77,6 +81,9 @@ test('time filters hide older history, retain future/undated chores and preserve
         return date.toISOString().startsWith(today.slice(0,7));
       }).concat(undated)));
   }
+  const adminPlan = await page(admin, 'member=2&choreType=quick');
+  assert.match(adminPlan, /member=2&amp;status=overdue&amp;choreType=quick&amp;time=forever#household-plan/);
+  assert.doesNotMatch(await page(member, 'time=forever'), /data-bulk-enter|Review overdue/);
   assert.deepEqual(ids(await page(admin, 'time=forever&member=3')), []);
   const returnTo = '/dashboard?section=chores&time=5&status=open&member=2';
   const html = await page(member, 'time=5');

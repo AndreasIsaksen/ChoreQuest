@@ -1,5 +1,6 @@
 const bcrypt = require("bcrypt");
-const { todayKey, choreReturnTo } = require("./helpers");
+const { todayKey, choreReturnTo, planReturnTo } = require("./helpers");
+const BULK_CHORE_LIMIT = 500;
 function problem(message, status = 400) {
   const e = new Error(message);
   e.status = status;
@@ -196,11 +197,55 @@ async function passwordHash(value) {
     problem("Use a password of at least 12 characters and at most 72 bytes.");
   return bcrypt.hash(value, 12);
 }
+function updateChoreStatuses(c, ids, completed, actor) {
+  return c.query(
+    `SELECT set_admin_chore_status(chore_id,$2,$3,$4::date)
+     FROM unnest($1::int[]) AS selected(chore_id)`,
+    [ids, completed, actor, todayKey()],
+  );
+}
 function installAdmin(app, db, requireAdmin) {
   const redirect = (req, res, message, section = "administration", target = "") => {
     req.session.flash = message;
     res.redirect("/dashboard?section=" + section + (target ? "#" + target : ""));
   };
+  app.post("/admin/chores/bulk/status", requireAdmin, async (req, res) => {
+    const { completed: state, choreIds: raw, returnTo } = req.body ?? {};
+    if (!["true", "false"].includes(state))
+      problem("Invalid completion state.");
+    const selected = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
+    if (!selected.length) problem("Select at least one chore.");
+    if (selected.length > BULK_CHORE_LIMIT)
+      problem("Too many chores selected.");
+    if (selected.some(value =>
+      typeof value !== "string" || !/^\d+$/.test(value) || Number(value) > 2147483647 || Number(value) < 1
+    ))
+      problem("Invalid account or chore.");
+    const ids = [...new Set(selected.map(Number))];
+    const completed = state === "true";
+    const count = await transaction(db, async (c) => {
+      const { rows } = await c.query(
+        `SELECT c.id, c.completed FROM chores c
+         WHERE c.id=ANY($1::int[]) AND c.removed_at IS NULL
+           AND EXISTS (SELECT 1 FROM chore_members m WHERE m.chore_id=c.id)
+         ORDER BY c.id FOR UPDATE OF c`,
+        [ids],
+      );
+      if (rows.length !== ids.length) return null;
+      const changed = rows.filter(chore => chore.completed !== completed).map(chore => chore.id);
+      if (changed.length)
+        await updateChoreStatuses(c, changed, completed, req.session.user.id);
+      return changed.length;
+    });
+
+    let message = "The selected chores already have that status.";
+    if (count === null) message = "Some selected chores are no longer available. Select the chores again.";
+    else if (count) message = completed
+      ? (count === 1 ? "One chore marked done." : "{count} chores marked done.")
+      : (count === 1 ? "One chore reopened." : "{count} chores reopened.");
+    req.session.planFeedback = { message, count, error: count === null };
+    return res.redirect(303, planReturnTo(returnTo, "plan-feedback"));
+  });
   app.post("/admin/chores/:id/status", requireAdmin, async (req, res) => {
     if (!["true", "false"].includes(req.body.completed))
       problem("Invalid completion state.");
@@ -213,9 +258,7 @@ function installAdmin(app, db, requireAdmin) {
       if (!chore) problem("Chore not found.", 404);
       if (!(await c.query("SELECT 1 FROM chore_members WHERE chore_id=$1", [choreId])).rowCount)
         problem("Choose an assigned chore.", 409);
-      await c.query("SELECT set_admin_chore_status($1,$2,$3,$4::date)", [
-        choreId, req.body.completed === "true", req.session.user.id, todayKey(),
-      ]);
+      await updateChoreStatuses(c, [choreId], req.body.completed === "true", req.session.user.id);
     });
     req.session.flash = "Chore status and points updated.";
     res.redirect(choreReturnTo(req.body.returnTo, choreId));
@@ -650,4 +693,4 @@ function installAdmin(app, db, requireAdmin) {
     );
   });
 }
-module.exports = { installAdmin, date, transaction, problem };
+module.exports = { installAdmin, date, transaction, problem, BULK_CHORE_LIMIT };
