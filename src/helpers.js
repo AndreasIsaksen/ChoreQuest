@@ -55,9 +55,12 @@ function groupSchedulesByTitle(series) {
   return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 function choreReturnTo(value, choreId) {
+  return planReturnTo(value, `chore-${choreId}`);
+}
+function planReturnTo(value, anchor) {
   const base = typeof value === "string" && /^\/dashboard(?:[?#]|$)/.test(value) && !/[\\\r\n]/.test(value)
     ? value.split("#")[0] : "/dashboard?section=chores";
-  return base + "#chore-" + choreId;
+  return base + "#" + anchor;
 }
 function choreHistoryStart(time, today) {
   if (time === "forever") return null;
@@ -74,5 +77,6 @@ module.exports = {
   groupChoresByDate,
   groupSchedulesByTitle,
   choreReturnTo,
+  planReturnTo,
   choreHistoryStart,
 };

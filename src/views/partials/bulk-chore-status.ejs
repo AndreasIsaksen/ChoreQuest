@@ -1,0 +1,28 @@
+<div class="bulk-toolbar" data-bulk-toolbar hidden>
+  <label class="bulk-select-all"><input type="checkbox" data-bulk-select-all><%= t('Select all shown') %></label>
+  <p class="form-hint" data-bulk-limit-hint hidden><%= t('Select up to {limit} chores at a time.', {limit:bulkChoreLimit}) %></p>
+  <span class="bulk-count" role="status" data-bulk-count="<%= t('{count} selected') %>"><%= t('{count} selected',{count:0}) %></span>
+  <div class="bulk-actions">
+    <button type="button" class="button subtle" data-bulk-exit><%= t('Cancel') %></button>
+    <button type="button" class="button primary" data-bulk-review disabled><%= t('Review changes') %></button>
+  </div>
+</div>
+<dialog class="quick-chore-dialog bulk-dialog" aria-labelledby="bulk-chore-title" data-bulk-dialog>
+  <form id="bulk-chore-status" class="stack" action="/admin/chores/bulk/status" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="returnTo" value="<%= languageReturnTo %>">
+    <h2 id="bulk-chore-title"><%= t('Update chore status') %></h2>
+    <label><%= t('Status') %>
+      <select name="completed" autofocus>
+        <option value="true"><%= t('Mark complete') %></option>
+        <option value="false"><%= t('Reopen') %></option>
+      </select>
+    </label>
+    <p role="status" data-bulk-effect="<%= t('{count} to update') %>"></p>
+    <p class="form-hint"><%= t('Updates points for every participant. Past deductions are balanced in this week’s points.') %></p>
+    <div class="quick-chore-actions">
+      <button type="button" class="button subtle" data-bulk-back><%= t('Back to selection') %></button>
+      <button class="button primary" type="submit" data-bulk-save><%= t('Save status') %></button>
+    </div>
+  </form>
+</dialog>

@@ -74,6 +74,7 @@ test("populated member/admin views translate copy without changing user data or 
           chores, allChores: chores, selectedMonth: "2026-09", today: "2026-09-28",
           choreType: "all", view: "calendar", member: "", status: "all", days: calendarDays("2026-09"),
           stats: { total: 2, completed: 1, overdue: 1, pending: 1 }, flash: "Your change has been saved.",
+          planFeedback: null, overdueReview: "/dashboard?section=chores&status=overdue&time=forever", bulkChoreLimit: 500,
           library: [{ id: 1, title: userContent, description: "", points: 10 }],
           upcomingSchedules: [{ id: 3, preview_id: "upcoming-series-3-2026-09-30", window_start: "2026-09-30", due_date: "2026-10-06", calendar_date: "2026-10-06", title: userContent, description: userContent, cooperative: true, display_name: "English", points: 10, starts_on: "2026-09-30", interval_count: 1, interval_unit: "weeks" }],
           series: sampleSeries, scheduleGroups: groupSchedulesByTitle(sampleSeries),
